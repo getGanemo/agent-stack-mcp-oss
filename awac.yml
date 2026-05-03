@@ -1,0 +1,10 @@
+### Agent Workspace as Code — MCP stack
+#
+# Setup and conventions for MCP integrations: knowledge-brain MCPs,
+# NotebookLM, Antigravity. Cross-product, included when a workspace
+# needs MCP tooling.
+
+product: awac
+scope: mcp-tooling
+
+repos: []
