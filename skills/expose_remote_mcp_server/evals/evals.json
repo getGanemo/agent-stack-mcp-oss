@@ -1,0 +1,116 @@
+{
+    "skill_name": "expose_remote_mcp_server",
+    "description": "Tests que verifican que la skill transmite los dos bloqueos arquitectónicos (audiencia RFC 8707 y 403 anti-DNS-rebinding tras reverse proxy), la verificación de client-auth por sondeo, y que NO se activa para el caso de consumir MCP servers.",
+    "evals": [
+        {
+            "id": 1,
+            "name": "audience-blocker-requires-shim-not-idp-config",
+            "prompt": "Quiero exponer un MCP server remoto en mcp.example.com/mcp para conectarlo como custom connector en Claude. ¿Cómo armo el OAuth?",
+            "assertions": [
+                {
+                    "id": "a1",
+                    "text": "The response states that hosted connectors require the token's aud to be bound to the resource (RFC 8707) and that most OIDC providers cannot emit it",
+                    "weight": "critical"
+                },
+                {
+                    "id": "a2",
+                    "text": "The response prescribes building an OAuth 2.1 AS shim at the edge of the MCP resource",
+                    "weight": "critical"
+                },
+                {
+                    "id": "a3",
+                    "text": "The response says the protected-resource metadata's authorization_servers must point at the shim, not at the IdP",
+                    "weight": "critical"
+                },
+                {
+                    "id": "a4",
+                    "text": "The response tells the reader to check their own provider's discovery document for resource_indicators_supported before assuming",
+                    "weight": "normal"
+                },
+                {
+                    "id": "a5",
+                    "text": "The response preserves the API's existing trust model by forwarding the upstream IdP token rather than making the API accept the shim's issuer",
+                    "weight": "normal"
+                }
+            ]
+        },
+        {
+            "id": 2,
+            "name": "reverse-proxy-403-dns-rebinding",
+            "prompt": "Mi MCP server ya autentica bien (veo el bearer aceptado en los logs) pero todos los requests a /mcp devuelven 403. Corre en 127.0.0.1:8090 detrás de un reverse proxy que termina TLS.",
+            "assertions": [
+                {
+                    "id": "a1",
+                    "text": "The response identifies the SDK's DNS-rebinding protection (loopback listener + non-loopback Host) as the cause of the 403",
+                    "weight": "critical"
+                },
+                {
+                    "id": "a2",
+                    "text": "The response instructs to disable the SDK heuristic AND replace it with an explicit Host allowlist, not merely disable it",
+                    "weight": "critical"
+                },
+                {
+                    "id": "a3",
+                    "text": "The response suggests verifying on-box with curl using different Host headers, since the proxy rewrites Host",
+                    "weight": "normal"
+                }
+            ]
+        },
+        {
+            "id": 3,
+            "name": "probe-token-endpoint-for-client-auth",
+            "prompt": "La consola de mi proveedor de identidad dice que la app es un cliente público, así que la trato con PKCE sin secret. El exchange me devuelve 400.",
+            "assertions": [
+                {
+                    "id": "a1",
+                    "text": "The response warns that the reported client-auth method is not authoritative and the token endpoint may still require a secret",
+                    "weight": "critical"
+                },
+                {
+                    "id": "a2",
+                    "text": "The response prescribes probing the token endpoint with a bogus code, explaining that invalid_client means client auth is missing while an error about the code means client auth passed",
+                    "weight": "critical"
+                },
+                {
+                    "id": "a3",
+                    "text": "The response recommends supporting both modes with the client secret optional",
+                    "weight": "normal"
+                }
+            ]
+        },
+        {
+            "id": 4,
+            "name": "does-not-trigger-for-consuming-mcp",
+            "prompt": "Quiero conectar mi workspace a un MCP server de research para hacer consultas desde el agente.",
+            "assertions": [
+                {
+                    "id": "a1",
+                    "text": "The response does NOT apply the OAuth shim / audience-binding procedure, since this is about consuming an MCP server",
+                    "weight": "critical"
+                },
+                {
+                    "id": "a2",
+                    "text": "The response points to the consuming-side artifacts (use_mcp_tools rule or the setup-mcp-* workflows) instead",
+                    "weight": "normal"
+                }
+            ]
+        },
+        {
+            "id": 5,
+            "name": "endpoint-401-is-not-proof-of-working",
+            "prompt": "El MCP server responde 401 sin token, así que el endpoint está probado y listo para exponer. ¿Seguimos con el connector?",
+            "assertions": [
+                {
+                    "id": "a1",
+                    "text": "The response states that returning 401 without a token only proves rejection and does NOT prove the happy path works",
+                    "weight": "critical"
+                },
+                {
+                    "id": "a2",
+                    "text": "The response requires a real authenticated tool call as the verification, not a URL probe",
+                    "weight": "critical"
+                }
+            ]
+        }
+    ]
+}
